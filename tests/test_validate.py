@@ -156,6 +156,7 @@ def write_swe_loop_contract_fixture(root: Path) -> None:
         Path("skills/swe-loop/templates/state.md"),
         Path("skills/swe-loop/templates/test-plan.md"),
         Path("skills/swe-loop/templates/evidence.md"),
+        Path("skills/swe-loop/templates/decisions.md"),
         Path("skills/swe-loop/templates/adr.md"),
         Path("skills/swe-loop/templates/pr-description.md"),
     )

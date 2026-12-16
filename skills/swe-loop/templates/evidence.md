@@ -9,11 +9,32 @@ relevant evidence ID instead of copying this content.
 |---|---|---|---|---|---|---|---|---|
 | D1 | | | structural / narrative; GitHub-native / icon | | | | | |
 
+## Reviewers
+
+One row per Phase 5 pass and for the Phase 6 design drift check, per reviewed
+revision.
+
+| Pass | Harness | Model | Inputs given | Reviewed revision |
+|---|---|---|---|---|
+| standards | Claude Code / Codex | | | |
+
 ## Review findings
 
-| ID | Pass | Finding | Disposition | Evidence | Reviewed revision |
-|---|---|---|---|---|---|
-| R1 | standards / correctness / zoom-out | | fixed / waived | | |
+One triaged list across all passes: merge findings that share a root cause
+(list every reporting pass), then sort by severity.
+
+| ID | Severity | Pass(es) | Finding | Disposition | Evidence | Reviewed revision |
+|---|---|---|---|---|---|---|
+| R1 | blocking / major / minor / nit | standards / correctness / adversarial / frontend / zoom-out | | fixed / waived | | |
+
+## Design drift check
+
+Phase 6 fresh-context cross-check of the diff against the ADR and its EARS
+criteria. The reviewer receives only those three inputs.
+
+| ID | ADR section or EARS criterion | Result | Evidence | Revision |
+|---|---|---|---|---|
+| DD1 | | matches / drift / not implemented | | |
 
 ## Future-loop candidates
 
@@ -23,6 +44,16 @@ design remains a review finding and must be fixed or explicitly waived.
 | ID | Observation | Expected benefit | Why deferred | Evidence |
 |---|---|---|---|---|
 | F1 | | | outside the approved change boundary | |
+
+## Mechanical check candidates
+
+Finding classes that recurred within this loop or across this repository's
+earlier loops. Each candidate names a check that would catch the class without
+a reviewer: a lint rule, an import or architecture contract, or a test.
+
+| ID | Finding class | Occurrences | Proposed check | Tool |
+|---|---|---|---|---|
+| M1 | | R1, <earlier loop>/R3 | | ESLint / ruff / import-linter / architecture test |
 
 ## Verification
 

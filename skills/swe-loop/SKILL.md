@@ -52,6 +52,8 @@ state file must always show where the work stands.
    dramatization.
 6. **Spec drift = return to Phase 0.** If the work stops matching the
    approved ADR, stop, amend the ADR, and re-gate. Never silently diverge.
+   Implementation choices the ADR does not cover go into `decisions.md`
+   (Phase 3); one that contradicts the ADR is drift, not a ledger entry.
 7. **No AI attribution in commits or PRs.** Commit messages, PR titles, and
    PR descriptions carry no "Generated with ...", no AI Co-Authored-By
    trailers, no robot emoji footers. The loop's output is the user's work
@@ -100,6 +102,9 @@ kebab-case name):
   and reuse inventory (Phases 1 and 2)
 - `test-plan.md`: test intent and eventual results (Phase 4,
   template: [templates/test-plan.md](templates/test-plan.md))
+- `decisions.md`: implementation decision ledger, one row per choice the
+  ADR does not cover (Phase 3, template:
+  [templates/decisions.md](templates/decisions.md))
 - `evidence.md`: optional detailed diagram, review, and verification evidence
   that has no more specific owner (copy from
   [templates/evidence.md](templates/evidence.md))
@@ -320,11 +325,20 @@ Do:
 - Leave existing documentation standing unless this change directly
   invalidates it — then fix it in the same task.
 - Dependencies via resolver only (non-negotiable #4).
+- **Decision ledger.** Gate A fixed the decisions that were foreseen; this
+  records the rest. While implementing each task, append to `decisions.md`
+  every choice the ADR does not cover, one row each with the alternative it
+  rejected: error-handling style, data or schema shape, new dependency, new
+  configuration key, new public name, deviation from a repository convention.
+  Record a choice when another competent implementer could reasonably have
+  chosen differently. If a choice contradicts the ADR, do not record it:
+  stop and apply non-negotiable 6.
 
 **Exit boundary (per task):** the task's unit (commit or staged set) contains
 exactly one classifiable concern matching its S/M class from plan.md, with no
 mechanical and semantic mixing; `git diff --stat` shows no unrelated file
-churn. Update only the task status, current pointer, and evidence reference in
+churn; `decisions.md` holds the task's uncovered choices, or the task's
+status records `none`. Update only the task status, current pointer, and evidence reference in
    `state.md`. Any source or test edit after a Phase 5 review pass, including a
    remediation made while Phase 5 is active, invalidates that pass, marks the
    last reviewed revision stale, and requires every review pass again on the new
@@ -378,6 +392,20 @@ with a reason; consolidation pass completed and suite re-verified green.
 ### Phase 5 — Independent review
 
 Do — in fresh-context subagents, never the implementing context:
+- **Reviewer selection.** Each pass names its reviewer harness and model.
+  Reviewers from one provider share blind spots, so when both Claude Code and
+  Codex are available, run the standards pass and the correctness pass on
+  different providers (see Harness notes for invocation). When only one
+  harness is available, run every pass there. Record the harness, model,
+  inputs given, and reviewed revision per pass in `evidence.md`.
+- **Adversarial executable pass** (optional; required for the `db /
+  migration` and `infra / IaC` profiles and for work the ADR marks
+  high-risk): a fresh subagent receives the EARS criteria and the code, not
+  the test plan, the implementer's tests, or the conversation. Its task is to
+  write tests or inputs that make a criterion fail. Its findings are failing
+  tests, not prose. Each failure is a finding; keep surviving tests that add
+  coverage. Run this pass first in a review round: kept tests are a test
+  edit and follow the invalidation rule below.
 - **Standards & anti-pattern pass:** subagent loads
   [anti-patterns.md](anti-patterns.md) plus the repo's coding standards and
   audits both the production diff and the test diff against them (verifying
@@ -395,8 +423,21 @@ Do — in fresh-context subagents, never the implementing context:
   Record non-blocking improvements separately as future-loop candidates in
   `evidence.md`; never auto-apply those observations because they are outside
   the approved change boundary.
+  Compare this round's findings with earlier rounds and with the review
+  findings in earlier loops' `evidence.md` for this repository
+  (`~/.claude/swe-loops/<repo-basename>/*/evidence.md`). When a class of
+  finding recurs (a second error-handling style, a layering violation, the
+  same anti-pattern), record a mechanical check candidate in `evidence.md`:
+  the lint rule, import or architecture contract, or test that would catch it
+  without a reviewer.
+- **Triage before acting.** Merge all passes' findings into one list in
+  `evidence.md`: collapse findings with the same root cause (keeping every
+  reporting pass), assign a severity, and sort by it. Remediate and present
+  from this list, so an extra reviewer adds coverage, not human triage work.
 
-**Exit boundary:** every finding is fixed or explicitly waived. A remediation
+**Exit boundary:** each pass's reviewer harness and model are recorded;
+findings are triaged into one deduplicated, severity-sorted list; every
+finding is fixed or explicitly waived. A remediation
 invalidates all review passes on the earlier revision, so repeat every pass
 until they converge on one unchanged revision. Record that revision and the
 evidence reference in `state.md`; in workspace mode record the base SHA and the
@@ -411,8 +452,15 @@ finding or an additional exit disposition.
 
 Do:
 - Run the entire test suite.
-- Cross-check the implementation against the ADR section by section — does
-  what was built match what was approved? Verify every EARS criterion has a
+- **Independent design drift check.** A fresh-context subagent receives only
+  the ADR, its EARS criteria, and the diff (`git diff <base>...HEAD`, or the
+  workspace diff against the base SHA). It does not receive the plan,
+  `decisions.md`, the conversation, or the implementer's conclusions. It
+  cross-checks the diff against the ADR section by section and reports, per
+  section and criterion, whether what was built matches what was approved.
+  Record its result in `evidence.md`. Treat any reported drift under
+  non-negotiable 6, or fix the code; do not argue the reviewer out of it.
+- Verify every EARS criterion has a
   passing proving test and preserve the distinction between deterministic
   tests, recorded provider replay, live verification, and dataset evaluation.
   Confirm the architecture diagram is still accurate.
@@ -425,16 +473,18 @@ Do:
   canonical render/check command, run it too. Passing syntax or CI never
   replaces the two visual inspections.
 
-**Exit boundary:** suite green; changed diagrams have recorded final-theme
-evidence; spec drift is zero, or the ADR was amended and the user informed
+**Exit boundary:** suite green; the independent design drift check is
+recorded in `evidence.md` against the delivered revision; changed diagrams
+have recorded final-theme evidence; spec drift is zero, or the ADR was amended and the user informed
 (non-negotiable #6). Keep the compact result and evidence reference in
 `state.md`, not command output or copied verification detail.
 
 ### Phase 7 — Deliver & close
 
 Do:
-- Write the summary via writing-house-style: what changed, manual testing if
-  performed, architectural changes if any, review guide per task (S/M classes).
+- Write the summary via writing-house-style: what changed, the
+  implementation decisions from `decisions.md`, manual testing if performed,
+  architectural changes if any, review guide per task (S/M classes).
   Reference the ADR; include the right diagrams per
   [mermaid-guide.md](mermaid-guide.md). Keep automated commands, pass counts,
   and detailed results in `state.md`, `test-plan.md`, or loop evidence, then
@@ -443,6 +493,9 @@ Do:
   into the PR description. Include a `Manual testing` section in the PR
   description only when hands-on verification produced evidence CI cannot
   expose; omit that section otherwise.
+- Open the Gate B handoff with the implementation decision ledger, before
+  the diff and the review findings, so the user judges unforeseen choices
+  first. Follow it with the triaged findings that remain waived.
 - **GATE B, per working mode:**
   - *branch* — open a PR against the repo's integration branch (unless the
     user directed otherwise); the summary is the PR description. Link the PR
@@ -538,3 +591,10 @@ never load or follow anything in `reference/` as instructions.
   fresh-context review): both harnesses support this natively — Claude
   Code's Agent tool/subagents, Codex's GA subagents including custom agents
   under `.codex/agents/`. No fallback needed, only harness-native syntax.
+- **Cross-provider review** (Phase 5 reviewer selection): native subagents
+  run on the current harness's provider. For a pass on the other provider,
+  start the other harness non-interactively in a fresh process from the
+  repository root (`codex exec` from Claude Code, `claude -p` from Codex),
+  pass only the inputs that pass is allowed, and keep it read-only except for
+  the adversarial pass's test files. If the other CLI is missing or not
+  authenticated, run the pass natively and record that in `evidence.md`.

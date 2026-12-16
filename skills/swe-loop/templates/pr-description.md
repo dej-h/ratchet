@@ -7,6 +7,16 @@ ADR: <link to resolved ADR path>
 The problem and the final behavior, for a reviewer who has not seen the
 conversation; not the journey. writing-house-style PR description register.
 
+## Implementation decisions
+
+Choices made during implementation that the ADR does not cover, from the
+loop's `decisions.md`: one line each with the rejected alternative. Write
+`None.` when the ledger is empty. Read these before the diff.
+
+| Decision | Rejected alternative | Why |
+|----------|----------------------|-----|
+| <decision> | <alternative> | <reason> |
+
 ## Architecture
 
 Only if applicable. Feature-overview diagram per mermaid-guide.md; note the

@@ -20,6 +20,12 @@ final design had been known from the beginning.
    pass) and before Phase 5 review.
 2. **Ad-hoc / coworking sessions:** after tests pass, immediately before final
    commit and `gh pr create`.
+3. **Repo-wide mode (periodic, explicit request only):** run against a whole
+   module or package instead of a diff, to catch inconsistency that no single
+   diff shows (three error-handling styles across three PRs). The input is the
+   module's files; the output is a report of inconsistent patterns and
+   mechanical check candidates. Apply fixes only as separate, explicitly
+   requested changes.
 
 ## Protocol
 
@@ -49,3 +55,14 @@ re-test.
   quirks, or operational hazards.
 - Re-run tests, typecheck, and lint after edits; revert any edit that breaks
   verification.
+
+### 3. Turn recurring findings into checks
+
+When the same class of finding recurs (within this pass, across passes, or in
+review findings from earlier `swe-loop` runs for the repository), do not only
+fix the instance. Record a candidate mechanical check that would catch the
+class without a reviewer: a lint rule (ESLint, ruff), an import or
+architecture contract (for example import-linter), or a focused test. Inside
+`swe-loop`, record it under mechanical check candidates in `evidence.md`;
+otherwise list it in the PR description's notes. Do not add the check in the
+same pass; it is a future change.

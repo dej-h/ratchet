@@ -89,6 +89,7 @@ Do not point at terminal scrollback or temporary files.
 | ADR | approved design | |
 | PLAN | tasks, coverage, reuse inventory | `plan.md` |
 | TEST | test intent and results | `test-plan.md` |
+| DECISIONS | implementation choices the ADR does not cover | `decisions.md` |
 | EVIDENCE | optional diagram, review, and verification detail | `evidence.md` or n/a |
 | DELIVERY | reviewer-facing summary | PR URL or `pr-description.md` |
 

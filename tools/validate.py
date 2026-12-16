@@ -40,6 +40,7 @@ SWE_LOOP_SKILL_PATH = Path("skills/swe-loop/SKILL.md")
 STATE_TEMPLATE_PATH = Path("skills/swe-loop/templates/state.md")
 TEST_PLAN_TEMPLATE_PATH = Path("skills/swe-loop/templates/test-plan.md")
 EVIDENCE_TEMPLATE_PATH = Path("skills/swe-loop/templates/evidence.md")
+DECISIONS_TEMPLATE_PATH = Path("skills/swe-loop/templates/decisions.md")
 ADR_TEMPLATE_PATH = Path("skills/swe-loop/templates/adr.md")
 PR_DESCRIPTION_TEMPLATE_PATH = Path("skills/swe-loop/templates/pr-description.md")
 
@@ -60,6 +61,7 @@ PR_AUTOMATION_OWNERSHIP_MARKERS: tuple[str, ...] = (
 PR_DESCRIPTION_HEADINGS: tuple[str, ...] = (
     "# <imperative title — what this change does>",
     "## What changed",
+    "## Implementation decisions",
     "## Architecture",
     "## Manual testing",
     "## Review guide",
@@ -645,6 +647,7 @@ def check_swe_loop_contract(repo_root: Path) -> list[str]:
     state = _read_contract_document(repo_root, STATE_TEMPLATE_PATH)
     _read_contract_document(repo_root, TEST_PLAN_TEMPLATE_PATH)
     _read_contract_document(repo_root, EVIDENCE_TEMPLATE_PATH)
+    _read_contract_document(repo_root, DECISIONS_TEMPLATE_PATH)
     adr_template = _read_contract_document(repo_root, ADR_TEMPLATE_PATH)
     pr_description = _read_contract_document(repo_root, PR_DESCRIPTION_TEMPLATE_PATH)
 
@@ -754,6 +757,11 @@ def check_swe_loop_contract(repo_root: Path) -> list[str]:
                 ("ADR", "approved design", ""),
                 ("PLAN", "tasks, coverage, reuse inventory", "`plan.md`"),
                 ("TEST", "test intent and results", "`test-plan.md`"),
+                (
+                    "DECISIONS",
+                    "implementation choices the ADR does not cover",
+                    "`decisions.md`",
+                ),
                 (
                     "EVIDENCE",
                     "optional diagram, review, and verification detail",
