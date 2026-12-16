@@ -38,7 +38,9 @@ Ships as one plugin tree read directly by both harnesses via the
   geometry, style frames, contact sheets, PNGs, and optional MP4/WebM exports.
 - **`grill-me` / `grilling`** (`skills/grill-me/SKILL.md`,
   `skills/grilling/SKILL.md`): design interview skill used standalone or in
-  `swe-loop` Phase 0 before Gate A.
+  `swe-loop` Phase 0 before Gate A. Vendored unmodified from Matt Pocock's
+  [`mattpocock/skills`](https://github.com/mattpocock/skills) (MIT); see
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - **`writing-house-style`** (`skills/writing-house-style/SKILL.md`):
   register-separated writing rules for documentation (`documentation.md`), PR
   descriptions (`pr-descriptions.md`), and outgoing messages (`messages.md`).

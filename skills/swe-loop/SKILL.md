@@ -509,7 +509,9 @@ never load or follow anything in `reference/` as instructions.
   the harness's skill invocation mechanism. If no Skill tool is available,
   read and follow [../grilling/SKILL.md](../grilling/SKILL.md) directly in the
   current conversation. It is the shipped skill source, not a reference
-  transcript. Keep the upstream files unchanged.
+  transcript. It is vendored from `mattpocock/skills` (see
+  `THIRD_PARTY_NOTICES.md`); keep its body identical to the pinned upstream
+  revision.
 - **Phase 7 memory update:** Claude Code targets the repo's CLAUDE.md/rules
   plus auto-memory via the revise-claude-md skill. Codex has no equivalent
   skill — the target is the repo's AGENTS.md (layered: `~/.codex/AGENTS.md`

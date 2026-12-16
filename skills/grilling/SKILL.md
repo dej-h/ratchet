@@ -1,6 +1,10 @@
 ---
 name: grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
+license: MIT (Copyright (c) 2026 Matt Pocock). See THIRD_PARTY_NOTICES.md.
+metadata:
+  upstream: https://github.com/mattpocock/skills/blob/85f83d3fde1d3a90d5c9a657f6998c79a6c37308/skills/productivity/grilling/SKILL.md
+  modifications: none (body is byte-identical to the upstream revision)
 ---
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
