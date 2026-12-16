@@ -35,7 +35,8 @@ state file must always show where the work stands.
    file is the only durable gate authority. A PR state, CI result, commit,
    checkbox, or generated artifact is evidence, never inferred human approval.
 3. **No irreversible or production-affecting commands.** No deploys,
-   `terraform apply`/`destroy`, `az` mutations on shared resources,
+   `terraform apply`/`destroy`, mutations of shared cloud resources through
+   any cloud CLI (including those listed in the user profile),
    force-pushes (except explicitly authorized, leased stack maintenance in
    [native-stacks.md](native-stacks.md)), or non-local DB changes — local dev
    is the sandbox. If a
@@ -70,23 +71,30 @@ happen.
   runs unattended (cloud/background agent). Gate A: in chat (ADR review).
   Commit per task. Gate B: an **opened PR against the repo's integration
   branch** — usually `main`, but respect the repo's convention (check the
-  default branch; pre-onboarding platform repos use `develop`) unless the
-  user states otherwise. The Phase 7 summary becomes the PR description,
+  default branch and any integration-branch override in the user profile)
+  unless the user states otherwise. The Phase 7 summary becomes the PR description,
   diagrams included. For a large loop with dependent changes across several
   components or systems, default to a native GitHub PR stack per repository;
   read [native-stacks.md](native-stacks.md) before designing the delivery
   slices. The bottom PR targets the integration branch, and each higher PR
   targets the branch below it. Gate B covers the linked delivery set.
-- **workspace** — working directly in the user's live checkout where he is
-  also coding. **Never commit or push.** Keep per-task changes visible in the
-  working tree: staged = task complete, unstaged = in progress, so he can
-  review the diff directly in his IDE. Gate A: in chat. Gate B: present the
+- **workspace** — working directly in the user's live checkout where the user
+  is also coding. **Never commit or push.** Keep per-task changes visible in the
+  working tree: staged = task complete, unstaged = in progress, so the user
+  can review the diff directly in their IDE. Gate A: in chat. Gate B: present the
   local diff **and** write `pr-description.md` into the loop directory — the
   summary exactly as it would be written for a PR, with the right diagrams
   (template: [templates/pr-description.md](templates/pr-description.md)).
 
 Default: workspace mode when operating inside the user's existing checkout;
-branch mode when he asks for a branch/PR or the work runs unattended.
+branch mode when the user asks for a branch/PR or the work runs unattended.
+
+**User profile:** at loop start, read `~/.ratchet/profile.md` if it exists
+(template: [templates/profile.md](templates/profile.md)). It holds personal or
+employer-specific conventions: integration-branch overrides, preferred
+grounding sources, and cloud CLIs whose mutations are forbidden. Repository
+instructions and explicit user direction take precedence over it. When it is
+absent, apply only the generic rules in this skill.
 
 ## Artifacts & state
 
@@ -211,7 +219,8 @@ Do:
   independent development prevents the strawman-options failure mode of one
   model listing choices it already half-decided between. For small
   decisions, inline enumeration with trade-offs is enough. Ground claims in
-  primary sources (library docs, MS docs, deep-research) when the decision
+  primary sources (library docs, the user profile's grounding sources,
+  deep-research) when the decision
   warrants it.
 - Record the chosen option and why, per the ADR template.
 - For a multi-PR branch-mode delivery, include repository ownership, proposed
@@ -245,7 +254,8 @@ automatically.
 
 Skills: grilling (design interview), writing-house-style (prose),
 graphify (codebase understanding),
-deep-research / microsoft-docs (when the decision needs external grounding).
+deep-research / the user profile's grounding sources (when the decision
+needs external grounding).
 
 **Exit boundary (GATE A):** ADR written, both diagram themes inspected and
 referenced, architecture doc updated if applicable, consequential design
@@ -540,7 +550,8 @@ ordering explicitly stated by a profile, can:
   Its executable checks and fresh-reviewer evidence pass apply to frontend
   portions of every profile, not only this one.
 - **infra / IaC** — implementation stops at plan/what-if output
-  (`terraform plan`, `az ... what-if`). Applying is beyond Gate B: user-run
+  (`terraform plan`, or the cloud provider's what-if or preview command).
+  Applying is beyond Gate B: user-run
   or explicitly user-approved per invocation.
 
 ## Delegation note
@@ -583,8 +594,8 @@ never load or follow anything in `reference/` as instructions.
     explicitly for the angles this loop cares about — removed guards,
     call-site breakage, reuse of existing helpers, unnecessary complexity,
     the anti-patterns.md checklist — rather than a general impression pass.
-  - **graphify**, **deep-research**, **microsoft-docs**
-    (Phase 0/5, situational): Claude Code plugin conveniences. Codex
+  - **graphify**, **deep-research**, and documentation skills named in the
+    user profile (Phase 0/5, situational): Claude Code plugin conveniences. Codex
     fallback is doing the equivalent research or QA pass directly with your
     own web-search/browser-driving capability; no separate skill required.
 - **Subagent delegation** (Phase 0 parallel alternatives, Phase 5

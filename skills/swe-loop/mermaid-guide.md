@@ -163,7 +163,7 @@ is a network call or an in-flight protocol message, so `transport` and
 <!-- canonical-mermaid: swe-loop -->
 ```mermaid
 graph TB
-    Start(["👤 Dejan"])
+    Start(["👤 User"])
     P0["Design
     ADR + options"]
     GateA{"Gate A
