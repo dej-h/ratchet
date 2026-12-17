@@ -1,5 +1,5 @@
 {
-  "description": "Injects active .ratchet/work-packages.yaml state at session start/compaction and enforces .ratchet/work-packages.yaml updates on gh pr create.",
+  "description": "Injects a .ratchet/work-packages.yaml briefing (summary by default, configurable in .ratchet/config.yaml) at session start/compaction and requires a work-package status change on gh pr create.",
   "hooks": {
     "SessionStart": [
       {

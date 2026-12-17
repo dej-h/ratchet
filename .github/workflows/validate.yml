@@ -35,6 +35,9 @@ jobs:
       - name: Run repository structural validation
         run: uv run tools/validate.py
 
+      - name: Run hook tests
+        run: node --test hooks/test/*.test.mjs
+
       - name: Check canonical Mermaid renders
         id: diagram_check
         working-directory: tools/diagrams

@@ -3,7 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
-import { findActiveSweLoops, findRatchetDir } from './session-start.mjs';
+import { loadConfig } from './lib/config.mjs';
+import { currentBranch, packageMatchesBranch } from './lib/status.mjs';
+import { findActiveSweLoops, findRatchetDir, parseWorkPackages } from './session-start.mjs';
 
 const GH_PR_CREATE_RE = /\bgh\s+(?:--?[\w-]+(?:=\S+|\s+\S+)?\s+)*pr\s+create\b/i;
 const GIT_COMMIT_OR_PUSH_RE =
@@ -24,10 +26,51 @@ function resolveBaseRef(repoRoot) {
   return null;
 }
 
+function deny(reason) {
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: reason,
+    },
+  };
+}
+
+function ledgerAt(repoRoot, revision) {
+  try {
+    return execFileSync('git', ['show', `${revision}:.ratchet/work-packages.yaml`], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Packages whose status differs between two ledger texts, including
+ * packages added or removed (archived) on the branch.
+ */
+export function changedPackageIds(baseText, headText) {
+  const base = new Map(parseWorkPackages(baseText ?? '').map((wp) => [wp.id, wp.status]));
+  const head = new Map(parseWorkPackages(headText ?? '').map((wp) => [wp.id, wp.status]));
+  const changed = new Set();
+  for (const [id, status] of head) {
+    if (base.get(id) !== status) changed.add(id);
+  }
+  for (const id of base.keys()) {
+    if (!head.has(id)) changed.add(id);
+  }
+  return changed;
+}
+
 /**
  * Evaluate a PreToolUse Bash command.
  * 1. Blocks `git commit` and `git push` when an active swe-loop for the repo is in `mode: workspace`.
- * 2. Gates `gh pr create` inside repositories that contain `.ratchet/work-packages.yaml`.
+ * 2. Gates `gh pr create` inside repositories that contain `.ratchet/work-packages.yaml`
+ *    unless `pr_gate` is off: the branch must change the status of a work
+ *    package, and of one that belongs to this branch when any does.
  */
 export function evaluatePreToolUse(hookInput, fallbackCwd = process.cwd()) {
   const command = String(hookInput?.tool_input?.command ?? '');
@@ -63,6 +106,9 @@ export function evaluatePreToolUse(hookInput, fallbackCwd = process.cwd()) {
     return null;
   }
   const repoRoot = path.dirname(ratchetDir);
+  if (!loadConfig(ratchetDir).prGate) {
+    return null;
+  }
 
   try {
     const uncommitted = execFileSync(
@@ -83,20 +129,27 @@ export function evaluatePreToolUse(hookInput, fallbackCwd = process.cwd()) {
 
     const baseRef = resolveBaseRef(repoRoot);
     if (baseRef) {
-      const changed = execFileSync(
-        'git',
-        ['diff', '--name-only', `${baseRef}...HEAD`, '--', '.ratchet/work-packages.yaml'],
-        { cwd: repoRoot, encoding: 'utf8' }
-      ).trim();
-      if (!changed) {
-        return {
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason:
-              'Blocked gh pr create: .ratchet/work-packages.yaml was not updated on this branch. Set the delivered work package to status: done in .ratchet/work-packages.yaml (so merging the PR updates main atomically) and commit + push before running gh pr create.',
-          },
-        };
+      const mergeBase = execFileSync('git', ['merge-base', baseRef, 'HEAD'], {
+        cwd: repoRoot,
+        encoding: 'utf8',
+      }).trim();
+      const headText = ledgerAt(repoRoot, 'HEAD') ?? '';
+      const changed = changedPackageIds(ledgerAt(repoRoot, mergeBase), headText);
+      if (!changed.size) {
+        return deny(
+          'Blocked gh pr create: no work package changed status in .ratchet/work-packages.yaml on this branch. Set the delivered work package to status: done (so merging the PR updates main atomically) and commit + push before running gh pr create.'
+        );
+      }
+      const branch = currentBranch(repoRoot);
+      const owned = parseWorkPackages(headText).filter((wp) =>
+        packageMatchesBranch(wp, branch, null)
+      );
+      if (owned.length && !owned.some((wp) => changed.has(wp.id))) {
+        return deny(
+          `Blocked gh pr create: work packages matching branch '${branch}' (${owned
+            .map((wp) => wp.id)
+            .join(', ')}) did not change status on this branch. Set the delivered package to status: done and commit + push before running gh pr create.`
+        );
       }
     }
   } catch {

@@ -9,6 +9,7 @@ shipped SWE-loop contract into `tmp_path`, then mutate that isolated copy.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -140,6 +141,15 @@ def repo(tmp_path: Path) -> Path:
     """A fixture repo that passes all checks before each test mutates it."""
     build_fixture_repo(tmp_path)
     return tmp_path
+
+
+def full_briefing_env() -> dict[str, str]:
+    """Environment for the full SessionStart briefing with `gh` PR lookups mocked out."""
+    return {
+        **os.environ,
+        "RATCHET_WP_BRIEFING": "full",
+        "RATCHET_MOCK_GH_PRS_JSON": "{}",
+    }
 
 
 def rewrite_json(path: Path, mutate) -> None:
@@ -938,6 +948,7 @@ class TestWorkPackagesContract:
             ["node", str(script), str(tmp_path)],
             capture_output=True,
             text=True,
+            env=full_briefing_env(),
             check=True,
         )
         assert res.stdout == ""
@@ -965,6 +976,7 @@ class TestWorkPackagesContract:
             ["node", str(script), str(tmp_path)],
             capture_output=True,
             text=True,
+            env=full_briefing_env(),
             check=True,
         )
         assert "<ratchet-work-packages>" in res.stdout
@@ -987,6 +999,7 @@ class TestWorkPackagesContract:
             ["node", str(script), str(tmp_path)],
             capture_output=True,
             text=True,
+            env=full_briefing_env(),
             check=True,
         )
         assert (
@@ -1005,7 +1018,8 @@ class TestWorkPackagesContract:
         )
         script = PROJECT_ROOT / "hooks" / "session-start.mjs"
         env = {
-            **subprocess.os.environ,
+            **full_briefing_env(),
+            "RATCHET_WP_UNTRACKED_ISSUES": "true",
             "RATCHET_MOCK_GH_ISSUES_JSON": json.dumps(
                 [
                     {"number": 10, "title": "Already tracked issue"},

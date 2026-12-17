@@ -4,6 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { loadConfig } from './lib/config.mjs';
+import {
+  ACTIVE_STATUSES,
+  currentBranch,
+  deriveStatuses,
+  lastCommitTime,
+  packageMatchesBranch,
+  resolvePrStates,
+} from './lib/status.mjs';
 
 const WORK_PACKAGES_FILE = 'work-packages.yaml';
 const HUMAN_DEPS_FILE = 'human-dependencies.md';
@@ -76,7 +85,7 @@ export function findActiveSweLoops(startDir) {
       continue;
     }
     const text = fs.readFileSync(statePath, 'utf8');
-    const status = readStateField(text, 'Status').toLowerCase();
+    const status = readStateField(text, 'Status').toLowerCase().replace(/\s+/g, '_');
     if (status === 'active' || status === 'in_progress') {
       activeLoops.push({
         slug: entry.name,
@@ -206,6 +215,7 @@ function normalizeWorkPackage(rawObj) {
     id: String(rawObj.id ?? ''),
     lane: String(rawObj.lane ?? 'default'),
     title: String(rawObj.title ?? ''),
+    ref: rawObj.ref && rawObj.ref !== 'null' ? String(rawObj.ref) : null,
     depends_on: Array.isArray(rawObj.depends_on) ? rawObj.depends_on : [],
     blocked_by: Array.isArray(rawObj.blocked_by) ? rawObj.blocked_by : [],
     human_gate: rawObj.human_gate === true || rawObj.human_gate === 'true',
@@ -381,44 +391,100 @@ function fetchOpenGitHubIssues(repoRoot) {
   try {
     const raw = execFileSync(
       'gh',
-      ['issue', 'list', '--state', 'open', '--limit', '50', '--json', 'number,title'],
+      ['api', 'repos/{owner}/{repo}/issues?state=open&per_page=50'],
       { cwd: repoRoot, encoding: 'utf8', timeout: 2500, stdio: ['ignore', 'pipe', 'ignore'] }
     );
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((item) => !item.pull_request)
+          .map((item) => ({ number: item.number, title: item.title }))
+      : [];
   } catch {
     return [];
   }
 }
 
+function statusOf(wp) {
+  return wp.effectiveStatus ?? wp.status;
+}
+
+function openBlockersNote(wp, humanDeps) {
+  const openBlockers = wp.blocked_by
+    .map((id) => humanDeps.get(id) ?? { id, unblockWith: '', status: 'Open' })
+    .filter((dep) => !isDependencyDone(dep.status));
+  if (!openBlockers.length) return '';
+  return ` | Open blockers: ${openBlockers
+    .map((d) => (d.unblockWith ? `${d.id} (Unblock-with: ${d.unblockWith})` : d.id))
+    .join('; ')}`;
+}
+
+/** Group packages by their effective (evidence-derived) status. */
+export function classifyWorkPackages(workPackages) {
+  const doneIds = new Set(
+    workPackages.filter((wp) => statusOf(wp) === 'done').map((wp) => wp.id)
+  );
+  return {
+    doneIds,
+    active: workPackages.filter((wp) => ACTIVE_STATUSES.has(statusOf(wp))),
+    stale: workPackages.filter((wp) => statusOf(wp) === 'stale?'),
+    lagging: workPackages.filter((wp) => wp.derived === 'merged'),
+    ready: workPackages.filter(
+      (wp) => statusOf(wp) === 'todo' && wp.depends_on.every((depId) => doneIds.has(depId))
+    ),
+    blocked: workPackages.filter((wp) => statusOf(wp) === 'blocked'),
+  };
+}
+
+function buildSummary(groups, humanDeps, untrackedIssues) {
+  const counts = [
+    `${groups.active.length} active`,
+    `${groups.ready.length} ready`,
+    `${groups.blocked.length} blocked`,
+  ];
+  if (groups.stale.length) counts.push(`${groups.stale.length} stale?`);
+  if (groups.lagging.length) counts.push(`${groups.lagging.length} merged but not marked done`);
+  if (untrackedIssues.length) counts.push(`${untrackedIssues.length} untracked GitHub issues`);
+  const lines = [
+    '<ratchet-work-packages>',
+    `Ratchet ledger: ${counts.join(', ')}. Run /ratchet:work-packages for details.`,
+  ];
+  if (groups.ready.length) {
+    lines.push('Next ready:');
+    for (const wp of groups.ready.slice(0, 3)) {
+      const gateTag = wp.human_gate ? ' [human_gate]' : '';
+      lines.push(`  - ${wp.id}: ${wp.title}${gateTag}${openBlockersNote(wp, humanDeps)}`);
+    }
+  }
+  lines.push('</ratchet-work-packages>', '');
+  return lines.join('\n');
+}
+
 /**
- * Build the compact `<ratchet-work-packages>` briefing injected at session start.
+ * Build the `<ratchet-work-packages>` briefing injected at session start.
+ * `level: 'summary'` emits counts plus the next three ready packages with
+ * their open blockers; `level: 'full'` lists every unfinished package.
+ * Packages carrying `effectiveStatus` (see `deriveStatuses`) are grouped by
+ * that status instead of the ledger's.
  */
 export function buildBriefing(
   ratchetDir,
   workPackages,
   humanDeps,
-  untrackedIssues = []
+  untrackedIssues = [],
+  options = {}
 ) {
   if (!workPackages.length && !untrackedIssues.length) {
     return '';
   }
-  const doneIds = new Set(
-    workPackages.filter((wp) => wp.status === 'done').map((wp) => wp.id)
-  );
-  const active = workPackages.filter((wp) =>
-    ['claimed', 'in_progress', 'in_review'].includes(wp.status)
-  );
-  const ready = workPackages.filter(
-    (wp) =>
-      wp.status === 'todo' &&
-      wp.depends_on.every((depId) => doneIds.has(depId))
-  );
-  const blocked = workPackages.filter((wp) => wp.status === 'blocked');
+  const groups = classifyWorkPackages(workPackages);
+  if ((options.level ?? 'full') === 'summary') {
+    return buildSummary(groups, humanDeps, untrackedIssues);
+  }
 
   const lines = [
     '<ratchet-work-packages>',
-    `Repository work-package ledger loaded from ${path.join(ratchetDir, WORK_PACKAGES_FILE)} (${doneIds.size}/${workPackages.length} done).`,
+    `Repository work-package ledger loaded from ${path.join(ratchetDir, WORK_PACKAGES_FILE)} (${groups.doneIds.size}/${workPackages.length} done).`,
   ];
 
   if (untrackedIssues.length) {
@@ -430,9 +496,9 @@ export function buildBriefing(
     }
   }
 
-  if (active.length) {
+  if (groups.active.length) {
     lines.push('Active / In Review:');
-    for (const wp of active) {
+    for (const wp of groups.active) {
       const gateTag = wp.human_gate ? ' [human_gate]' : '';
       const ownerTag = wp.owner ? ` (owner: ${wp.owner})` : '';
       lines.push(
@@ -441,67 +507,107 @@ export function buildBriefing(
     }
   }
 
-  if (ready.length) {
+  if (groups.stale.length) {
+    lines.push('Stale? (the ledger says unfinished; confirm and update the ledger):');
+    for (const wp of groups.stale) {
+      lines.push(`  - ${wp.id} [${wp.lane}] (${wp.status}): ${wp.title} (${wp.staleReason})`);
+    }
+  }
+
+  if (groups.lagging.length) {
+    lines.push('Merged but not marked done (counted as done; run the work-packages sync):');
+    for (const wp of groups.lagging) {
+      lines.push(`  - ${wp.id} [${wp.lane}] (${wp.status}, ${wp.ref} merged): ${wp.title}`);
+    }
+  }
+
+  if (groups.ready.length) {
     lines.push('Ready Next (all depends_on done):');
-    for (const wp of ready) {
+    for (const wp of groups.ready) {
       const gateTag = wp.human_gate ? ' [human_gate]' : '';
-      const openBlockers = wp.blocked_by
-        .map((id) => humanDeps.get(id) ?? { id, unblockWith: '', status: 'Open' })
-        .filter((dep) => !isDependencyDone(dep.status));
-      const unblockNote = openBlockers.length
-        ? ` | Open blockers: ${openBlockers
-            .map((d) =>
-              d.unblockWith ? `${d.id} (Unblock-with: ${d.unblockWith})` : d.id
-            )
-            .join('; ')}`
-        : '';
       lines.push(
-        `  - ${wp.id} [${wp.lane}]: ${wp.title}${gateTag}${unblockNote}`
+        `  - ${wp.id} [${wp.lane}]: ${wp.title}${gateTag}${openBlockersNote(wp, humanDeps)}`
       );
     }
   }
 
-  if (blocked.length) {
+  if (groups.blocked.length) {
     lines.push('Blocked:');
-    for (const wp of blocked) {
+    for (const wp of groups.blocked) {
       const blockers = wp.blocked_by.join(', ') || 'unspecified';
       lines.push(`  - ${wp.id} [${wp.lane}]: ${wp.title} (blocked_by: ${blockers})`);
     }
   }
 
-  lines.push(
-    'Standing rules: update .ratchet/work-packages.yaml and .ratchet/human-dependencies.md in the same commit/PR when claiming, finishing, or blocking a slice (even during ad-hoc sessions outside swe-loop). Merge intermediate slices (WP-1..N-1) dark/opt-in using the Unblock-with default so main stays safe for existing users; only the final cutover slice flips the user-facing switch after human_gate checks pass.',
-    '</ratchet-work-packages>',
-    ''
-  );
+  lines.push('</ratchet-work-packages>', '');
   return lines.join('\n');
 }
 
-export function runSessionStart(startDir) {
+/**
+ * Read the ledger, derive statuses from PR and branch evidence, and return
+ * packages annotated with `effectiveStatus`. Shared by the hook and sync.
+ */
+export async function loadDerivedLedger(ratchetDir, options = {}) {
+  const env = options.env ?? process.env;
+  const config = options.config ?? loadConfig(ratchetDir, env);
+  const repoRoot = path.dirname(ratchetDir);
+  const yamlText = fs.readFileSync(path.join(ratchetDir, WORK_PACKAGES_FILE), 'utf8');
+  const hdPath = path.join(ratchetDir, HUMAN_DEPS_FILE);
+  const hdText = fs.existsSync(hdPath) ? fs.readFileSync(hdPath, 'utf8') : '';
+  const workPackages = parseWorkPackages(yamlText);
+  const prStates = await resolvePrStates(
+    repoRoot,
+    workPackages.filter((wp) => ACTIVE_STATUSES.has(wp.status) && wp.ref).map((wp) => wp.ref),
+    { env, useCache: options.useCache ?? true }
+  );
+  const derived = deriveStatuses(workPackages, prStates, {
+    staleDays: config.staleDays,
+    now: options.now,
+    branchTime: (branch) => lastCommitTime(repoRoot, branch),
+  });
+  return { config, repoRoot, yamlText, hdText, workPackages: derived, prStates };
+}
+
+export async function runSessionStart(startDir, env = process.env) {
   const activeLoops = findActiveSweLoops(startDir);
   const sweLoopBlock = buildSweLoopBriefing(activeLoops);
   const ratchetDir = findRatchetDir(startDir);
   if (!ratchetDir) {
     return sweLoopBlock;
   }
-  const wpPath = path.join(ratchetDir, WORK_PACKAGES_FILE);
-  const hdPath = path.join(ratchetDir, HUMAN_DEPS_FILE);
-  const yamlText = fs.readFileSync(wpPath, 'utf8');
-  const hdText = fs.existsSync(hdPath) ? fs.readFileSync(hdPath, 'utf8') : '';
-  const workPackages = parseWorkPackages(yamlText);
-  const humanDeps = parseHumanDependencies(hdText);
-  const referencedNumbers = extractReferencedNumbers(yamlText, hdText);
-  const openIssues = fetchOpenGitHubIssues(path.dirname(ratchetDir));
-  const untrackedIssues = openIssues.filter(
-    (issue) =>
-      typeof issue?.number === 'number' && !referencedNumbers.has(issue.number)
-  );
-  const wpBlock = buildBriefing(
+  const config = loadConfig(ratchetDir, env);
+  if (config.briefing === 'off') {
+    return sweLoopBlock;
+  }
+  const { repoRoot, yamlText, hdText, workPackages, prStates } = await loadDerivedLedger(
     ratchetDir,
-    workPackages,
-    humanDeps,
-    untrackedIssues
+    { env, config }
   );
+  const humanDeps = parseHumanDependencies(hdText);
+
+  let untrackedIssues = [];
+  if (config.untrackedIssues) {
+    const referencedNumbers = extractReferencedNumbers(yamlText, hdText);
+    untrackedIssues = fetchOpenGitHubIssues(repoRoot).filter(
+      (issue) =>
+        typeof issue?.number === 'number' && !referencedNumbers.has(issue.number)
+    );
+  }
+
+  let level = config.briefing;
+  if (level === 'summary') {
+    const branch = currentBranch(repoRoot);
+    const onPackageBranch = workPackages.some(
+      (wp) => wp.effectiveStatus !== 'done' && packageMatchesBranch(wp, branch, prStates)
+    );
+    if (activeLoops.length || onPackageBranch) {
+      level = 'full';
+    }
+  }
+
+  const wpBlock = buildBriefing(ratchetDir, workPackages, humanDeps, untrackedIssues, {
+    level,
+  });
   return `${sweLoopBlock}${wpBlock}`;
 }
 
@@ -513,7 +619,7 @@ if (isMain) {
   const targetDir =
     process.argv[2] || process.env.CLAUDE_PROJECT_DIR || process.cwd();
   try {
-    const output = runSessionStart(targetDir);
+    const output = await runSessionStart(targetDir);
     if (output) {
       process.stdout.write(output);
     }

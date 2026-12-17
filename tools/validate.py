@@ -149,10 +149,15 @@ WORK_PACKAGES_SKILL_PATH = Path("skills/work-packages/SKILL.md")
 CONSOLIDATE_SKILL_PATH = Path("skills/consolidate/SKILL.md")
 WORK_PACKAGES_TEMPLATE_PATH = Path("skills/work-packages/templates/work-packages.yaml")
 HUMAN_DEPS_TEMPLATE_PATH = Path("skills/work-packages/templates/human-dependencies.md")
+WORK_PACKAGES_CONFIG_TEMPLATE_PATH = Path("skills/work-packages/templates/config.yaml")
 WORK_PACKAGES_REQUIRED_FILES: tuple[Path, ...] = (
     HOOKS_MANIFEST_PATH,
     SESSION_START_HOOK_PATH,
     PRE_TOOL_USE_HOOK_PATH,
+    Path("hooks/lib/config.mjs"),
+    Path("hooks/lib/status.mjs"),
+    Path("skills/work-packages/scripts/sync.mjs"),
+    WORK_PACKAGES_CONFIG_TEMPLATE_PATH,
     WORK_PACKAGES_SKILL_PATH,
     CONSOLIDATE_SKILL_PATH,
     WORK_PACKAGES_TEMPLATE_PATH,
@@ -959,6 +964,13 @@ def check_work_packages_contract(repo_root: Path) -> list[str]:
         findings.append(
             f"{WORK_PACKAGES_TEMPLATE_PATH}: template must declare work_packages and human_gate"
         )
+
+    config_template = (repo_root / WORK_PACKAGES_CONFIG_TEMPLATE_PATH).read_text(encoding="utf-8")
+    for key in ("briefing:", "untracked_issues:", "pr_gate:", "stale_days:"):
+        if key not in config_template:
+            findings.append(
+                f"{WORK_PACKAGES_CONFIG_TEMPLATE_PATH}: template must document '{key}'"
+            )
 
     hd_template = (repo_root / HUMAN_DEPS_TEMPLATE_PATH).read_text(encoding="utf-8")
     if "Unblock-with" not in hd_template or "HD-01" not in hd_template:

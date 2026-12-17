@@ -1,0 +1,22 @@
+# Optional. Absent keys use the defaults shown here.
+# Environment variables override this file; this file overrides the defaults.
+
+# SessionStart briefing (env: RATCHET_WP_BRIEFING)
+#   off:     inject nothing from the ledger (an active swe-loop cursor is still injected)
+#   summary: counts plus the next three ready packages with their open blockers;
+#            escalates to full on a branch that belongs to an unfinished package
+#            or while a swe-loop is active
+#   full:    every unfinished package
+briefing: summary
+
+# List open GitHub issues that no ledger entry references
+# (env: RATCHET_WP_UNTRACKED_ISSUES). summary shows a count; full shows titles.
+untracked_issues: false
+
+# Block `gh pr create` until a work package changed status on the branch
+# (env: RATCHET_WP_PR_GATE). Off keeps the workspace-mode commit/push block.
+pr_gate: true
+
+# Days without commits on a started package's branch before it shows as
+# `stale?` (env: RATCHET_WP_STALE_DAYS).
+stale_days: 14

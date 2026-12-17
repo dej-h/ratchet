@@ -1,6 +1,6 @@
 # ADR 008: Always-on `.ratchet/` work-package DAG and dark-launch ledger
 
-- **Status:** accepted
+- **Status:** accepted; briefing content and status source amended by [ADR 009](009-configurable-briefing-and-derived-status.md)
 - **Date:** 2026-10-30
 - **Issues:** [#22](https://github.com/dej-h/ratchet/issues/22)
 

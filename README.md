@@ -18,11 +18,12 @@ Ships as one plugin tree read directly by both harnesses via the
 - **`work-packages`** (`skills/work-packages/SKILL.md`): always-on multi-session
   DAG (`.ratchet/work-packages.yaml`) and external blocker ledger
   (`.ratchet/human-dependencies.md` with `Unblock-with` dark-launch defaults).
-  Backed by `hooks/session-start.mjs` (briefs active, ready-next, and untracked
-  GitHub issues on startup and after compaction, and recovers active `swe-loop`
-  cursors) and `hooks/pre-tool-use.mjs` (gates `gh pr create` on updating
-  `.ratchet/work-packages.yaml` and blocks `git commit`/`git push` in
-  `workspace`-mode loops).
+  Backed by `hooks/session-start.mjs` (briefs the ledger on startup and after
+  compaction, derives status from PR and branch evidence, and recovers active
+  `swe-loop` cursors) and `hooks/pre-tool-use.mjs` (gates `gh pr create` on a
+  work-package status change and blocks `git commit`/`git push` in
+  `workspace`-mode loops). A sync script writes merged statuses back and
+  archives finished lanes.
 - **`consolidate`** (`skills/consolidate/SKILL.md`): behavior-preserving
   de-sedimentation pass that strips prompt echoing, transition narration
   (`"Previously X, now Y"`), redundant comments, prompt-shaped test names, and
@@ -75,7 +76,16 @@ Invoke skills in Claude Code with `/ratchet:<skill>` (for example
 `$ratchet:<skill>`.
 
 When a repository contains `.ratchet/work-packages.yaml`, the `SessionStart` and
-`PreToolUse` hooks run automatically.
+`PreToolUse` hooks run automatically. An optional `.ratchet/config.yaml`
+([template](skills/work-packages/templates/config.yaml)) tunes them;
+environment variables override the file:
+
+| Key | Default | Environment variable | Effect |
+|---|---|---|---|
+| `briefing` | `summary` | `RATCHET_WP_BRIEFING` | `off`, `summary` (counts plus the next three ready packages and their open blockers; `full` on a package's branch or during a `swe-loop`), or `full` |
+| `untracked_issues` | `false` | `RATCHET_WP_UNTRACKED_ISSUES` | Report open GitHub issues no package references: a count in `summary`, titles in `full` |
+| `pr_gate` | `true` | `RATCHET_WP_PR_GATE` | Block `gh pr create` until a work package changed status on the branch |
+| `stale_days` | `14` | `RATCHET_WP_STALE_DAYS` | Days without commits before a started package shows as `stale?` |
 
 ## Validate locally
 
@@ -83,6 +93,7 @@ When a repository contains `.ratchet/work-packages.yaml`, the `SessionStart` and
 claude plugin validate .
 uv run tools/validate.py
 uv run pytest -q
+node --test hooks/test/*.test.mjs
 cd skills/frontend-quality/checks && npm ci && npx playwright install chromium && npm test && npm run test:launcher
 cd ../../..
 cd tools/diagrams && npm ci && npm test && npm run diagrams:check

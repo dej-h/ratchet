@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+- Credited Matt Pocock's `mattpocock/skills` (MIT) for the vendored `grilling`
+  and `grill-me` skills in `THIRD_PARTY_NOTICES.md`, the README, and each
+  skill's frontmatter. The skill bodies are unchanged from upstream.
+- Made the work-package briefing configurable through `.ratchet/config.yaml`
+  and `RATCHET_WP_*` environment variables (ADR 009). The default is now a
+  summary with the next three ready packages and their open blockers, about
+  a tenth of the previous briefing; it escalates to the full listing on a
+  package's branch or during a `swe-loop`. Untracked GitHub issues are opt-in,
+  and the standing rules moved from the briefing into the `work-packages`
+  skill. **Behavior change:** set `briefing: full` and
+  `untracked_issues: true` to keep the previous output.
+- Derived the status of started work packages from their PR or branch:
+  merged PRs count as done, closed PRs and idle branches show as `stale?`.
+  Added `skills/work-packages/scripts/sync.mjs` to write merged statuses back
+  and archive finished lanes.
+- `gh pr create` now requires a work-package status change, not just an edit
+  to the ledger, and a branch that belongs to a package must change that
+  package. `pr_gate: false` turns the gate off.
+- Fixed active `swe-loop` detection for state files that record
+  `Status: in progress`, as the template does.
+- Added `node:test` coverage for the hooks and the sync script.
+- `swe-loop`: added an implementation decision ledger (`decisions.md`)
+  presented first at Gate B; a fresh-context Phase 6 design drift check;
+  per-pass reviewer harness and model selection with cross-provider defaults;
+  an adversarial executable review pass; deduplicated, severity-sorted
+  findings; and mechanical check candidates for recurring findings, also in
+  `consolidate`, which gains a repo-wide mode.
+- `swe-loop`: moved author-specific conventions (integration branch override,
+  documentation sources, cloud CLIs) into an optional `~/.ratchet/profile.md`.
+
 ## 0.6.0 (2026-11-08)
 
 - Added standalone `frontend-quality` with a brand-neutral rubric, canonical
