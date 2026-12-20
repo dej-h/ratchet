@@ -2,9 +2,11 @@
 
 ## Unreleased
 
-- Added the opt-in `cadence` output style for verdict-first chat replies in
-  Claude Code. The validator rejects shipped styles that force themselves on or
-  drop Claude Code's coding instructions.
+- Added the explicitly invoked `cadence` skill for verdict-first chat replies in
+  both harnesses.
+- The validator rejects Claude-Code-only plugin components (`output-styles/`,
+  `commands/`, `agents/` and their manifest fields), since the Codex manifest
+  ships skills only.
 
 ## 0.6.0 (2026-11-08)
 

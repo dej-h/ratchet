@@ -39,20 +39,14 @@ Ships as one plugin tree read directly by both harnesses via the
 - **`grill-me` / `grilling`** (`skills/grill-me/SKILL.md`,
   `skills/grilling/SKILL.md`): design interview skill used standalone or in
   `swe-loop` Phase 0 before Gate A.
+- **`cadence`** (`skills/cadence/SKILL.md`): explicitly invoked chat register.
+  Verdict first, then cause and fix, in short declarative fragments that keep
+  exact technical terms and edge-case words such as "unless" and "only if".
+  Holds for the rest of the session; code, commits, PR descriptions and
+  documentation keep their own conventions.
 - **`writing-house-style`** (`skills/writing-house-style/SKILL.md`):
   register-separated writing rules for documentation (`documentation.md`), PR
   descriptions (`pr-descriptions.md`), and outgoing messages (`messages.md`).
-
-## Output style
-
-- **`cadence`** ([style](output-styles/cadence.md)): opt-in Claude Code output
-  style for chat replies. Verdict first, then cause and fix, in short declarative
-  fragments that keep exact technical terms and edge-case words such as
-  "unless" and "only if". Code, commits, PR descriptions and documentation keep
-  their own conventions. Select it with `/output-style ratchet:cadence`. It adds about
-  920 input tokens to each request and roughly halved reply output tokens in a
-  three-question comparison. Codex has no output styles, so it does not apply
-  there.
 
 ## Install
 
@@ -80,7 +74,8 @@ codex plugin add ratchet@ratchet
 
 Invoke skills in Claude Code with `/ratchet:<skill>` (for example
 `/ratchet:swe-loop`, `/ratchet:consolidate`, `/ratchet:work-packages`,
-`/ratchet:frontend-quality`, `/ratchet:diagram-loop`, `/ratchet:grill-me`) and in Codex with
+`/ratchet:frontend-quality`, `/ratchet:diagram-loop`, `/ratchet:grill-me`,
+`/ratchet:cadence`) and in Codex with
 `$ratchet:<skill>`.
 
 When a repository contains `.ratchet/work-packages.yaml`, the `SessionStart` and

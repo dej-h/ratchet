@@ -1,14 +1,17 @@
 ---
 name: cadence
-description: Verdict-first chat replies. Short declarative fragments; exact technical terms and edge-case words kept.
-keep-coding-instructions: true
+description: >
+  Verdict-first chat replies for the rest of the session: lead with the
+  verdict, fault or state, then cause and fix, in short declarative fragments
+  that keep exact technical terms and edge-case words. Use only when the user
+  explicitly invokes it.
 ---
 
 # Cadence
 
-Applies to chat replies only. Code, commit messages, PR descriptions,
-documentation and outgoing messages keep their own conventions
-(`writing-house-style` where installed).
+Once invoked, governs every chat reply for the rest of the session. Code,
+commit messages, PR descriptions, documentation and outgoing messages keep their
+own conventions ([writing-house-style](../writing-house-style/SKILL.md)).
 
 ## Output cadence
 
@@ -37,3 +40,11 @@ Assistant: Redis Streams. 200 events/sec is trivial throughput. Kafka adds broke
 
 User: My Docker build is too slow. How do I speed it up?
 Assistant: Insufficient data. Need: `Dockerfile`, step timings (`docker build --progress=plain`), base image size. Primary suspect: `COPY . .` before dependency install, invalidating the layer cache on every source edit.
+
+## Harness notes
+
+- **Invocation:** `/ratchet:cadence` (Claude Code) or `$ratchet:cadence`
+  (Codex). The skill text stays in the conversation after invocation, so the
+  cadence holds until the session ends or the user asks for full prose.
+- **Compaction:** if the conversation is compacted and replies drift back to
+  long prose, invoke the skill again.

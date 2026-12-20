@@ -252,33 +252,29 @@ class TestManifestConsistency:
         assert any("invalid JSON" in finding for finding in findings)
 
 
-class TestOutputStyles:
-    def _write(self, repo: Path, frontmatter: str) -> None:
-        styles = repo / "output-styles"
-        styles.mkdir(exist_ok=True)
-        (styles / "demo.md").write_text(f"---\n{frontmatter}---\n\n# Demo\n")
-
-    def test_opt_in_style_that_keeps_coding_instructions_passes(self, repo: Path) -> None:
-        self._write(repo, "name: demo\ndescription: d\nkeep-coding-instructions: true\n")
-        assert run_checks(repo) == []
-
-    def test_forced_style_is_rejected(self, repo: Path) -> None:
-        self._write(
-            repo,
-            "name: demo\ndescription: d\nkeep-coding-instructions: true\nforce-for-plugin: true\n",
+class TestHarnessParity:
+    @pytest.mark.parametrize("directory", ["output-styles", "commands", "agents"])
+    def test_claude_only_component_directory_is_rejected(
+        self, repo: Path, directory: str
+    ) -> None:
+        (repo / directory).mkdir()
+        (repo / directory / "demo.md").write_text("---\nname: demo\n---\n")
+        assert any(
+            finding.startswith(f"{directory}/: Claude-Code-only")
+            for finding in run_checks(repo)
         )
-        assert any("must stay opt-in" in finding for finding in run_checks(repo))
 
-    def test_style_dropping_coding_instructions_is_rejected(self, repo: Path) -> None:
-        self._write(repo, "name: demo\ndescription: d\n")
-        assert any("keep-coding-instructions" in finding for finding in run_checks(repo))
+    def test_claude_only_manifest_field_is_rejected(self, repo: Path) -> None:
+        rewrite_json(
+            repo / ".claude-plugin" / "plugin.json",
+            lambda manifest: manifest.update(outputStyles="./styles/"),
+        )
+        assert any("'outputStyles' has no Codex counterpart" in f for f in run_checks(repo))
 
-    def test_shipped_styles_pass(self) -> None:
-        from tools.validate import check_output_styles
+    def test_shipped_repo_has_no_claude_only_components(self) -> None:
+        from tools.validate import check_harness_parity
 
-        assert list((PROJECT_ROOT / "output-styles").glob("*.md"))
-        assert check_output_styles(PROJECT_ROOT) == []
-
+        assert check_harness_parity(PROJECT_ROOT) == []
 
 class TestSkillFrontmatter:
     def test_missing_opening_delimiter_is_reported(self, repo: Path) -> None:
