@@ -252,6 +252,34 @@ class TestManifestConsistency:
         assert any("invalid JSON" in finding for finding in findings)
 
 
+class TestOutputStyles:
+    def _write(self, repo: Path, frontmatter: str) -> None:
+        styles = repo / "output-styles"
+        styles.mkdir(exist_ok=True)
+        (styles / "demo.md").write_text(f"---\n{frontmatter}---\n\n# Demo\n")
+
+    def test_opt_in_style_that_keeps_coding_instructions_passes(self, repo: Path) -> None:
+        self._write(repo, "name: demo\ndescription: d\nkeep-coding-instructions: true\n")
+        assert run_checks(repo) == []
+
+    def test_forced_style_is_rejected(self, repo: Path) -> None:
+        self._write(
+            repo,
+            "name: demo\ndescription: d\nkeep-coding-instructions: true\nforce-for-plugin: true\n",
+        )
+        assert any("must stay opt-in" in finding for finding in run_checks(repo))
+
+    def test_style_dropping_coding_instructions_is_rejected(self, repo: Path) -> None:
+        self._write(repo, "name: demo\ndescription: d\n")
+        assert any("keep-coding-instructions" in finding for finding in run_checks(repo))
+
+    def test_shipped_styles_pass(self) -> None:
+        from tools.validate import check_output_styles
+
+        assert list((PROJECT_ROOT / "output-styles").glob("*.md"))
+        assert check_output_styles(PROJECT_ROOT) == []
+
+
 class TestSkillFrontmatter:
     def test_missing_opening_delimiter_is_reported(self, repo: Path) -> None:
         (repo / "skills" / "demo" / "SKILL.md").write_text("# no frontmatter here\n")

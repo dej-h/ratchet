@@ -2,7 +2,8 @@
 
 Checks the things that are cheap to check deterministically and stdlib-only:
 manifests parse, the four manifests agree on plugin name and version, every
-shipped SKILL.md carries the required frontmatter, the SWE-loop workflow keeps
+shipped SKILL.md carries the required frontmatter, output styles stay opt-in,
+the SWE-loop workflow keeps
 its persisted ordering and artifact-ownership contracts, diagram-loop ships
 its fixed package boundary, and registered canonical Mermaid sources, guide
 projections, and committed icon renders honor their restricted contract.
@@ -367,6 +368,30 @@ def check_skill_frontmatter(repo_root: Path) -> list[str]:
             if not frontmatter.get(field, "").strip():
                 findings.append(f"{rel}: frontmatter missing '{field}'")
 
+    return findings
+
+
+def check_output_styles(repo_root: Path) -> list[str]:
+    """Verify shipped output styles are opt-in and keep coding instructions.
+
+    A forced plugin style overrides the user's own ``outputStyle`` setting, and
+    dropping ``keep-coding-instructions`` strips Claude Code's engineering
+    guidance. Both would change every session of every user who installs ratchet.
+    """
+    findings: list[str] = []
+    for style_file in sorted((repo_root / "output-styles").glob("*.md")):
+        rel = style_file.relative_to(repo_root)
+        frontmatter = parse_frontmatter(style_file.read_text())
+        if frontmatter is None:
+            findings.append(f"{rel}: frontmatter missing or never closed with a '---' line")
+            continue
+        for field in ("name", "description"):
+            if not frontmatter.get(field, "").strip():
+                findings.append(f"{rel}: frontmatter missing '{field}'")
+        if frontmatter.get("keep-coding-instructions", "").strip() != "true":
+            findings.append(f"{rel}: output style must set 'keep-coding-instructions: true'")
+        if frontmatter.get("force-for-plugin", "").strip() == "true":
+            findings.append(f"{rel}: output style must stay opt-in; remove 'force-for-plugin'")
     return findings
 
 
@@ -1423,6 +1448,7 @@ def run_checks(repo_root: Path) -> list[str]:
     for check in (
         check_manifests_consistent,
         check_skill_frontmatter,
+        check_output_styles,
         check_adr_exists,
         check_swe_loop_contract,
         check_diagram_loop_package,

@@ -43,6 +43,17 @@ Ships as one plugin tree read directly by both harnesses via the
   register-separated writing rules for documentation (`documentation.md`), PR
   descriptions (`pr-descriptions.md`), and outgoing messages (`messages.md`).
 
+## Output style
+
+- **`cadence`** ([style](output-styles/cadence.md)): opt-in Claude Code output
+  style for chat replies. Verdict first, then cause and fix, in short declarative
+  fragments that keep exact technical terms and edge-case words such as
+  "unless" and "only if". Code, commits, PR descriptions and documentation keep
+  their own conventions. Select it with `/output-style ratchet:cadence`. It adds about
+  920 input tokens to each request and roughly halved reply output tokens in a
+  three-question comparison. Codex has no output styles, so it does not apply
+  there.
+
 ## Install
 
 **Claude Code:**

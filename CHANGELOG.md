@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added the opt-in `cadence` output style for verdict-first chat replies in
+  Claude Code. The validator rejects shipped styles that force themselves on or
+  drop Claude Code's coding instructions.
+
 ## 0.6.0 (2026-11-08)
 
 - Added standalone `frontend-quality` with a brand-neutral rubric, canonical
