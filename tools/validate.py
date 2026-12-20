@@ -2,7 +2,8 @@
 
 Checks the things that are cheap to check deterministically and stdlib-only:
 manifests parse, the four manifests agree on plugin name and version, every
-shipped SKILL.md carries the required frontmatter, the SWE-loop workflow keeps
+shipped SKILL.md carries the required frontmatter, no component is
+Claude-Code-only, the SWE-loop workflow keeps
 its persisted ordering and artifact-ownership contracts, diagram-loop ships
 its fixed package boundary, and registered canonical Mermaid sources, guide
 projections, and committed icon renders honor their restricted contract.
@@ -367,6 +368,37 @@ def check_skill_frontmatter(repo_root: Path) -> list[str]:
             if not frontmatter.get(field, "").strip():
                 findings.append(f"{rel}: frontmatter missing '{field}'")
 
+    return findings
+
+
+CLAUDE_ONLY_COMPONENT_DIRS: tuple[str, ...] = ("output-styles", "commands", "agents")
+CLAUDE_ONLY_MANIFEST_FIELDS: tuple[str, ...] = ("outputStyles", "commands", "agents")
+
+
+def check_harness_parity(repo_root: Path) -> list[str]:
+    """Reject plugin components that only Claude Code can load.
+
+    The Codex manifest ships ``skills`` alone, so behavior must live in the
+    shared skills tree (ADR 001). Output styles, slash commands and subagents
+    would silently exist for one harness only.
+    """
+    findings: list[str] = []
+    for name in CLAUDE_ONLY_COMPONENT_DIRS:
+        if (repo_root / name).exists():
+            findings.append(
+                f"{name}/: Claude-Code-only component; ship it as a skill under skills/"
+            )
+    manifest_path = repo_root / MANIFEST_PATHS["claude_plugin"]
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return findings  # check_manifests_consistent owns unreadable manifests.
+    for field in CLAUDE_ONLY_MANIFEST_FIELDS:
+        if field in manifest:
+            findings.append(
+                f"{MANIFEST_PATHS['claude_plugin']}: '{field}' has no Codex counterpart; "
+                "ship it as a skill under skills/"
+            )
     return findings
 
 
@@ -1423,6 +1455,7 @@ def run_checks(repo_root: Path) -> list[str]:
     for check in (
         check_manifests_consistent,
         check_skill_frontmatter,
+        check_harness_parity,
         check_adr_exists,
         check_swe_loop_contract,
         check_diagram_loop_package,

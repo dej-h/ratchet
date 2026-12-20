@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Added the explicitly invoked `cadence` skill for verdict-first chat replies in
+  both harnesses.
+- The validator rejects Claude-Code-only plugin components (`output-styles/`,
+  `commands/`, `agents/` and their manifest fields), since the Codex manifest
+  ships skills only.
+
 ## 0.6.0 (2026-11-08)
 
 - Added standalone `frontend-quality` with a brand-neutral rubric, canonical

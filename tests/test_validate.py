@@ -252,6 +252,30 @@ class TestManifestConsistency:
         assert any("invalid JSON" in finding for finding in findings)
 
 
+class TestHarnessParity:
+    @pytest.mark.parametrize("directory", ["output-styles", "commands", "agents"])
+    def test_claude_only_component_directory_is_rejected(
+        self, repo: Path, directory: str
+    ) -> None:
+        (repo / directory).mkdir()
+        (repo / directory / "demo.md").write_text("---\nname: demo\n---\n")
+        assert any(
+            finding.startswith(f"{directory}/: Claude-Code-only")
+            for finding in run_checks(repo)
+        )
+
+    def test_claude_only_manifest_field_is_rejected(self, repo: Path) -> None:
+        rewrite_json(
+            repo / ".claude-plugin" / "plugin.json",
+            lambda manifest: manifest.update(outputStyles="./styles/"),
+        )
+        assert any("'outputStyles' has no Codex counterpart" in f for f in run_checks(repo))
+
+    def test_shipped_repo_has_no_claude_only_components(self) -> None:
+        from tools.validate import check_harness_parity
+
+        assert check_harness_parity(PROJECT_ROOT) == []
+
 class TestSkillFrontmatter:
     def test_missing_opening_delimiter_is_reported(self, repo: Path) -> None:
         (repo / "skills" / "demo" / "SKILL.md").write_text("# no frontmatter here\n")
